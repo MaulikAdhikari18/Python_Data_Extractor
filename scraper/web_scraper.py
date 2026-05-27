@@ -89,3 +89,62 @@ def save_csv(data, filename=DATA_FILE):
         writer.writeheader()
         writer.writerows(data)
     print(f'Saved {len(data)} rows → {filename}')
+
+# ── PHASE 2: JavaScript-rendered pages (Playwright) ──────────
+from playwright.sync_api import sync_playwright
+
+def scrape_dynamic(url):
+    """Scrape pages that load content via JavaScript (React/Vue/Angular)"""
+    print(f'  [dynamic] Loading {url}')
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page()
+
+            # Set a real browser user agent
+            page.set_extra_http_headers({'User-Agent': HEADERS['User-Agent']})
+
+            # Wait until network is fully idle (all JS has loaded)
+            page.goto(url, wait_until='networkidle', timeout=30000)
+
+            html = page.content()
+            browser.close()
+
+        soup = BeautifulSoup(html, 'html.parser')
+        text = soup.get_text()
+
+        emails = set(re.findall(r'[\w.+-]+@[\w-]+\.[\w.]+', text))
+        emails = {e for e in emails if '.' in e.split('@')[-1]}
+
+        name_tags = soup.select(
+            'h2.name, .contact-name, .team-member h3, '
+            '.person-name, [class*="name"]'
+        )
+        names  = [t.get_text(strip=True) for t in name_tags if t.get_text(strip=True)]
+        phones = list(set(re.findall(r'\+?[\d][\d\s().+-]{6,14}[\d]', text)))
+
+        return {
+            'url':    url,
+            'emails': ', '.join(emails),
+            'names':  ', '.join(names[:5]),
+            'phones': ', '.join(phones[:5]),
+        }
+
+    except Exception as e:
+        print(f'  [dynamic] Error on {url}: {e}')
+        return {'url': url, 'emails': '', 'names': '', 'phones': ''}
+
+
+def bulk_scrape_dynamic(urls):
+    """Bulk version of dynamic scraper with polite delays"""
+    results = []
+    for i, url in enumerate(urls, 1):
+        print(f'[{i}/{len(urls)}]', end=' ')
+        data = scrape_dynamic(url)
+        results.append(data)
+        if i < len(urls):
+            delay = random.uniform(SCRAPER_DELAY_MIN, SCRAPER_DELAY_MAX)
+            print(f'  Waiting {delay:.1f}s...')
+            time.sleep(delay)
+    print(f'\nDone. {len(results)} pages scraped.')
+    return results
