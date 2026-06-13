@@ -1,0 +1,26 @@
+# Virtual Environment
+venv/
+.venv/
+
+# Configuration file
+config.py
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Environment variables
+.env
+
+# VS Code
+.vscode/
+
+# JetBrains IDEs
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
